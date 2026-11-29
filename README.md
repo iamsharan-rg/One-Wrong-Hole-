@@ -41,8 +41,10 @@ The first two must return 404 and the last one 200.
 Add its path to `ROUTES` in `404.html`.
 
 ## AI disclosure
-- Claude (Anthropic): concept pitches, step-by-step guidance, and drafting the code,
-  copy, favicon and this README. Update this list as work continues.
+- Claude (Anthropic): concept pitches, step-by-step guidance, code, copy, favicon,
+  this README and automated Chromium tests on a local stand-in server.
+- GitHub Copilot (VS Code): step-by-step repository sync and merge guidance,
+  live HTTP verification, Chromium interaction checks and README updates.
 
 ## Asset credits
 No third-party libraries, fonts, images or audio. Sounds are generated in the browser.
