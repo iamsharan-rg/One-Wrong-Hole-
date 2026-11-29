@@ -9,6 +9,8 @@ The era borrowed is 1970s punched-card computing, shown on an amber console.
 
 ## How it works
 - `404.html` turns the missing path into a card using IBM 029 style hole patterns.
+- The card is punched column by column, then the reader jams. Any action skips this,
+  and reduced-motion settings turn it off.
 - Edit distance picks the closest real page and lists the column repairs.
 - If nothing is close, a spare card with one blank column is offered.
 - "Skip repair" and "Home" work without playing.

@@ -25,7 +25,11 @@
   a:focus-visible, button:focus-visible { outline:3px solid var(--ok); outline-offset:3px; }
   .row { display:flex; flex-wrap:wrap; gap:.75rem; }
   #msg { min-height:3em; margin:1.25rem 0 .5rem; color:var(--ok); }
-  #reader { overflow:hidden; border:2px solid var(--bezel); border-radius:6px; padding:.5rem; background:#11110e; }
+  #reader { position:relative; overflow:hidden; border:2px solid var(--bezel); border-radius:6px; padding:.5rem; background:#11110e; }
+  #reader.jam { border-color:#ff7a45; animation:shake .5s linear; }
+  @keyframes shake { 20%,60% { transform:translateX(-7px) rotate(-.4deg); } 40%,80% { transform:translateX(7px) rotate(.4deg); } }
+  #stamp { position:absolute; top:.9rem; right:1rem; padding:0 .5rem; border:3px solid #8a2f0a; color:#8a2f0a; background:var(--card); font-weight:bold; font-size:.85rem; letter-spacing:.08em; transform:rotate(-5deg); }
+  #stamp:empty { display:none; }
   #card { display:block; width:100%; height:auto; transition:transform .85s ease-in, opacity .85s ease-in; }
   #card.fed { transform:translateX(105%); opacity:0; }
   #repair { background:var(--panel); border-radius:6px; padding:1rem; margin-top:1rem; }
@@ -39,7 +43,28 @@
   #feed { margin-top:1rem; width:100%; }
   .chad { position:fixed; width:6px; height:10px; background:var(--card); pointer-events:none; animation:fall .7s ease-in forwards; }
   @keyframes fall { to { transform:translateY(90px) rotate(260deg); opacity:0; } }
-  @media (prefers-reduced-motion: reduce) { #card { transition:none; } .chad { display:none; } }
+  @media (max-width:600px) {
+    main { padding:.5rem .75rem; }
+    header { padding-bottom:.4rem; }
+    header p { font-size:.7rem; }
+    h1 { font-size:1.2rem; margin:.5rem 0 .25rem; }
+    h1 + p { font-size:.85rem; margin:.25rem 0 .5rem; }
+    .row { gap:.5rem; }
+    nav .btn { padding:.35rem .6rem; font-size:.8rem; }
+    #skip { flex:1; }
+    #msg { min-height:0; margin:.5rem 0 .4rem; font-size:.8rem; }
+    #reader { padding:.25rem; }
+    #stamp { top:.5rem; right:.5rem; font-size:.7rem; }
+    #repair { padding:.5rem; margin-top:.5rem; }
+    #step { font-size:.95rem; }
+    #reading { margin:.15rem 0; font-size:.85rem; }
+    #keys { gap:.35rem; margin:.35rem 0; }
+    #keys button { min-height:48px; }
+    .help { font-size:.75rem; }
+    .keyboard { display:none; }
+    #feed { margin-top:.5rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { #card { transition:none; } #reader.jam { animation:none; } .chad { display:none; } }
 </style>
 </head>
 <body>
@@ -59,13 +84,13 @@
 
   <section id="bench" aria-label="Card repair" hidden>
     <p id="msg" role="status" aria-live="polite"></p>
-    <div id="reader"><svg id="card" role="img"></svg></div>
+    <div id="reader"><svg id="card" role="img"></svg><span id="stamp" aria-hidden="true"></span></div>
 
     <div id="repair" role="group" aria-labelledby="step">
       <h2 id="step"></h2>
       <p id="reading"></p>
       <div id="keys"></div>
-      <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. Keyboard: 0 to 9, minus for row 11, plus for row 12.</p>
+      <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. <span class="keyboard">Keyboard: 0 to 9, minus for row 11, plus for row 12.</span></p>
       <div class="row">
         <button type="button" id="cut">Cut out this column</button>
         <button type="button" id="auto">Fix this column for me</button>
@@ -145,33 +170,61 @@
   $('sound').hidden = false;
 
   let cols, index;
+  let punched_to = Infinity, punchTimer; // Infinity means the whole card is punched
   const narrow = matchMedia('(max-width: 600px)');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   function draw() {
+    const done = punched_to === Infinity;
     const step = steps[index];
-    const shown = narrow.matches ? Math.min(80, Math.max(cols.length + 3, 24)) : 80;
-    const w = 44 + shown * 10 + 8;
-    let s = `<path d="M22 2H${w-2}V358H2V22Z" fill="var(--card)"/>`;
+    const small = narrow.matches;
+    const shown = small ? Math.min(80, Math.max(cols.length + 3, 30)) : 80;
+    const first = small ? 46 : 58, gap = small ? 15 : 21, hole = small ? 11 : 15;
+    const last = first + 11 * gap, w = 44 + shown * 10 + 8, h = last + 38;
+    let s = `<path d="M22 2H${w-2}V${h-2}H2V22Z" fill="var(--card)"/>`;
     ROWS.forEach((row, r) => {
-      const y = 58 + r * 24;
+      const y = first + r * gap;
       s += `<text x="22" y="${y+4}" font-size="11" text-anchor="middle" fill="var(--ink)">${row}</text>`;
       if (row < 10 && r > 1)
         for (let c = 0; c < shown; c++)
           s += `<text x="${49+c*10}" y="${y+4}" font-size="9" text-anchor="middle" fill="#7a6a45">${row}</text>`;
     });
-    if (step) s += `<rect x="${44+step.col*10}" y="10" width="10" height="326" fill="#d2571f" fill-opacity=".22" stroke="#8a2f0a" stroke-width="2"/>
-      <text x="${49+step.col*10}" y="351" font-size="12" font-weight="bold" text-anchor="middle" fill="#8a2f0a">${step.col+1}</text>`;
+    if (step && done) s += `<rect x="${44+step.col*10}" y="10" width="10" height="${last+4}" fill="#d2571f" fill-opacity=".22" stroke="#8a2f0a" stroke-width="2"/>
+      <text x="${49+step.col*10}" y="${last+29}" font-size="12" font-weight="bold" text-anchor="middle" fill="#8a2f0a">${step.col+1}</text>`;
+    if (!done) s += `<rect x="${44+punched_to*10}" y="10" width="10" height="${last+4}" fill="#11110e" fill-opacity=".3"/>`;
     cols.forEach((set, c) => {
+      if (c >= punched_to) return;
       const ch = DECODE.get(keyOf(set));
-      s += `<text x="${49+c*10}" y="28" font-size="14" font-weight="bold" text-anchor="middle" fill="var(--ink)">${ch === undefined ? '?' : ch}</text>`;
-      set.forEach(row => s += `<rect x="${46+c*10}" y="${50+ROWS.indexOf(row)*24}" width="6" height="16" rx="1" fill="#11110e"/>`);
+      s += `<text x="${49+c*10}" y="${small ? 26 : 28}" font-size="14" font-weight="bold" text-anchor="middle" fill="var(--ink)">${ch === undefined ? '?' : ch}</text>`;
+      set.forEach(row => s += `<rect x="${46+c*10}" y="${first - hole/2 + ROWS.indexOf(row)*gap}" width="6" height="${hole}" rx="1" fill="#11110e"/>`);
     });
     const svg = $('card');
-    svg.setAttribute('viewBox', `0 0 ${w} 360`);
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.setAttribute('aria-label', 'Punched card reading ' + cols.map(set => DECODE.get(keyOf(set)) ?? '?').join('') +
       (step ? '. Column ' + (step.col + 1) + ' needs repair.' : '. Ready to feed.'));
     svg.innerHTML = s;
+    $('stamp').textContent = !done ? '' : !step ? 'CARD OK' : spare ? 'SPARE CARD' : 'READER JAM';
+  }
+
+  // Finish punching at once. With jam set, the reader also shudders.
+  function settle(jam) {
+    clearInterval(punchTimer);
+    if (punched_to === Infinity) return;
+    punched_to = Infinity;
+    draw();
+    if (jam && steps[index] && !spare) {
+      $('reader').classList.add('jam');
+      beep(70, .35);
+    }
+  }
+
+  // Punch the visitor's address one column at a time, in about 1.5 seconds.
+  function punch() {
+    punchTimer = setInterval(() => {
+      punched_to++;
+      beep(240, .03);
+      if (punched_to >= cols.length) settle(true); else draw();
+    }, Math.min(140, 1500 / Math.max(cols.length, 1)));
   }
 
   function paintRepair() {
@@ -224,11 +277,15 @@
     cols = [...start].map(c => new Set(CODE[c]));
     index = 0;
     $('card').classList.remove('fed');
+    $('reader').classList.remove('jam');
+    clearInterval(punchTimer);
+    punched_to = still.matches || !cols.length ? Infinity : 0;
     let intro;
     if (spare) intro = `No close match for this card. The operator left a spare card for ${label} with one column blank.`;
     else if (!steps.length) intro = 'This card already spells a real page. Only the capital letters differed.';
     else intro = `Reader jam. The closest page is ${target}. Repair ${steps.length} column${steps.length > 1 ? 's' : ''}, or skip.`;
     show(intro);
+    if (punched_to !== Infinity) punch();
   }
 
   // Sound stays off until the visitor turns it on.
@@ -254,6 +311,8 @@
   function toggle(row) {
     const step = steps[index];
     if (!step || step.type === 'del') return;
+    settle();
+    $('reader').classList.remove('jam');
     const set = cols[step.col];
     const adding = !set.has(row);
     adding ? set.add(row) : set.delete(row);
@@ -291,13 +350,16 @@
     if (at >= 0 && move) { e.preventDefault(); keys[(at + move + keys.length) % keys.length].focus(); }
   });
 
+  $('reader').addEventListener('click', () => settle());
   $('auto').addEventListener('click', () => {
+    settle();
     const step = steps[index];
     cols[step.col] = new Set(CODE[step.ch]);
     beep(220, .1);
     advance(`Column ${step.col + 1} now reads ${step.ch}.`);
   });
   $('cut').addEventListener('click', () => {
+    settle();
     const step = steps[index];
     cols.splice(step.col, 1);
     beep(120, .15);
@@ -305,6 +367,8 @@
   });
   $('reset').addEventListener('click', () => { begin(); });
   $('feed').addEventListener('click', () => {
+    settle();
+    $('reader').classList.remove('jam');
     $('feed').disabled = true;
     $('msg').textContent = `Reading card. Opening ${label}.`;
     beep(90, .6);
