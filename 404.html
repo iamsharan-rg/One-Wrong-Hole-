@@ -101,8 +101,8 @@
       <div id="keys"></div>
       <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. <span class="keyboard">On a keyboard, type the row number. For row 11 press the - key, and for row 12 press the + key. Tab and Enter also work.</span></p>
       <div class="row">
-        <button type="button" id="cut">Cut out this column</button>
-        <button type="button" id="auto">Fix this column for me</button>
+        <button type="button" id="cut">Cut out this column<span class="keyboard">&nbsp;(press F)</span></button>
+        <button type="button" id="auto">Fix this column for me<span class="keyboard">&nbsp;(press F)</span></button>
         <button type="button" id="reset">Start over</button>
       </div>
     </div>
@@ -377,6 +377,12 @@
     if (e.ctrlKey || e.metaKey || e.altKey || $('repair').hidden) return;
     const unfocused = e.target === document.body || e.target === document.documentElement;
     if (!unfocused && !$('repair').contains(e.target)) return;
+    if (e.key.toLowerCase() === 'f' && !e.repeat) {
+      e.preventDefault();
+      $(steps[index].type === 'del' ? 'cut' : 'auto').click();
+      if ($('repair').hidden) $('feed').focus();
+      return;
+    }
     const row = /^[0-9]$/.test(e.key) ? Number(e.key) : e.key === '-' ? 11 : (e.key === '+' || e.key === '=') ? 12 : null;
     if (row !== null) {
       e.preventDefault();
