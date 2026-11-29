@@ -41,6 +41,16 @@
   #keys small { font-size:.65rem; color:var(--ok); min-height:1.2em; }
   .help { font-size:.85rem; margin:.25rem 0 .75rem; }
   .keyname { font-size:.7rem; }
+  #decks { margin-top:.5rem; }
+  #decks summary { min-height:44px; display:flex; align-items:center; gap:.4rem; cursor:pointer; text-decoration:underline; }
+  #decks summary::before { content:'+'; }
+  #decks[open] summary::before { content:'-'; }
+  #decks summary:focus-visible { outline:3px solid var(--ok); outline-offset:2px; }
+  #decks ul { list-style:none; margin:0 0 .5rem; padding:0; }
+  #decks li { white-space:pre; }
+  #decks a { display:inline-block; padding:.4rem 0; color:var(--ok); }
+  #msg::after { content:''; display:inline-block; width:.6em; height:1.1em; margin-left:.35em; vertical-align:text-bottom; background:var(--ok); animation:blink 1s steps(1) 4; }
+  @keyframes blink { 50% { opacity:0; } }
   #feed { margin-top:1rem; width:100%; }
   .chad { position:fixed; width:6px; height:10px; background:var(--card); pointer-events:none; animation:fall .7s ease-in forwards; }
   @keyframes fall { to { transform:translateY(90px) rotate(260deg); opacity:0; } }
@@ -73,7 +83,7 @@
     .keyboard { display:none; }
     #feed { margin-top:.5rem; }
   }
-  @media (prefers-reduced-motion: reduce) { #card { transition:none; } #reader.jam { animation:none; } .chad { display:none; } }
+  @media (prefers-reduced-motion: reduce) { #card { transition:none; } #reader.jam { animation:none; } .chad { display:none; } #msg::after { animation:none; } }
 </style>
 </head>
 <body>
@@ -89,6 +99,15 @@
     <a class="btn primary" id="skip" href="/">Go to the home page</a>
     <a class="btn" id="home" href="/" hidden>Home</a>
   </nav>
+  <details id="decks">
+    <summary>List surviving decks<span class="keyboard">(press L)</span></summary>
+    <ul aria-label="Pages on this site">
+      <li><a href="/">/ HOME</a></li>
+      <li><span aria-hidden="true">|-- </span><a href="/projects/">PROJECTS.DECK</a></li>
+      <li><span aria-hidden="true">|-- </span><a href="/archive/">ARCHIVE.DECK</a></li>
+      <li><span aria-hidden="true">`-- </span><a href="/about/">ABOUT.DECK</a></li>
+    </ul>
+  </details>
   <noscript><p>Card repair needs JavaScript. The home link works without it.</p></noscript>
 
   <section id="bench" aria-label="Card repair" hidden>
@@ -99,7 +118,7 @@
       <h2 id="step"></h2>
       <p id="reading"></p>
       <div id="keys"></div>
-      <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. <span class="keyboard">On a keyboard, type the row number. For row 11 press the - key, and for row 12 press the + key. Tab and Enter also work.</span></p>
+      <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. <span class="keyboard">On a keyboard, type the row number (- is row 11, + is row 12). Left and right arrows move between row keys, and Enter presses one. F fixes the column.</span></p>
       <div class="row">
         <button type="button" id="cut">Cut out this column<span class="keyboard">&nbsp;(press F)</span></button>
         <button type="button" id="auto">Fix this column for me<span class="keyboard">&nbsp;(press F)</span></button>
@@ -393,6 +412,7 @@
     const keys = [...$('keys').children], at = keys.indexOf(document.activeElement);
     const move = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (at >= 0 && move) { e.preventDefault(); keys[(at + move + keys.length) % keys.length].focus(); }
+    else if (unfocused && move) { e.preventDefault(); $('keys').querySelector('.need')?.focus(); }
   });
 
   $('reader').addEventListener('click', () => settle());
@@ -476,6 +496,13 @@
     $('home').hidden = target === '/';
     begin();
     ($('repair').hidden ? $('feed') : $('keys').querySelector('.need') || $('cut')).focus();
+  });
+  // L opens or closes the list of real pages.
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.toLowerCase() !== 'l') return;
+    e.preventDefault();
+    $('decks').open = !$('decks').open;
+    $('decks').querySelector('summary').focus();
   });
   // Restore the card if the visitor comes back with the Back button.
   addEventListener('pageshow', e => { if (e.persisted) begin(); });

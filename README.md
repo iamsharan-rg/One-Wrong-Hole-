@@ -16,6 +16,8 @@ The era borrowed is 1970s punched-card computing, shown on an amber console.
 - Feeding the card prints a job ticket that records how the repair went.
 - One hidden address holds a note. The ticket hints at it.
 - "Skip repair" and "Home" work without playing.
+- "List surviving decks" shows every real page as a file listing, even without JavaScript.
+- Keys: row numbers, `-` and `+`, arrows, Enter, `F` to fix a column, `L` to list decks.
 
 ## Stack
 Plain HTML, CSS, JavaScript and SVG. No build step, no libraries, no trackers.
