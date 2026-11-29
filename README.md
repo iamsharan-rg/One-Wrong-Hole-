@@ -2,6 +2,9 @@
 
 An entry for the haX.baby 404 Hackathon, Old Computer world.
 
+- Live site: https://one-wrong-hole.netlify.app
+- Broken URL to try: https://one-wrong-hole.netlify.app/projekts
+
 ## Story
 A fictional college computer centre reads every address from a punched card. A missing
 URL jams the reader. The visitor repairs the wrong columns and feeds the card back in.
@@ -33,21 +36,23 @@ The root `404.html` is served for missing URLs. Publish directory is the repo ro
 with no build command. Do not add a catch-all redirect.
 
 ## Check
-    curl -I https://YOUR-SITE/ghost
-    curl -I https://YOUR-SITE/deep/lost/page
-    curl -I https://YOUR-SITE/favicon.svg
+    curl -I https://one-wrong-hole.netlify.app/ghost
+    curl -I https://one-wrong-hole.netlify.app/deep/lost/page
+    curl -I https://one-wrong-hole.netlify.app/favicon.svg
 
-The first two must return 404 and the last one 200.
+The first two must return 404 and the last one 200. In Windows PowerShell, use `curl.exe`.
 
 ## Adding a page
-Add its path to `ROUTES` in `404.html`.
+In `404.html`, add its path to `ROUTES` and a link to the surviving decks list.
 
 ## AI disclosure
-- Claude (Anthropic): concept pitches, step-by-step guidance, most of the code and
+- Claude (Anthropic): concept pitches, step-by-step guidance, the website code and
   copy, favicon, README, story draft and automated Chromium tests on a local
   stand-in server.
-- GitHub Copilot: merged and pushed the final update, ran live HTTP and browser
-  checks, updated the README disclosure and drafted the video script.
+- GitHub Copilot: merged and pushed one update, ran live HTTP and browser checks,
+  updated the README disclosure and drafted the video script.
+- Jaisharan K: chose the Old Computer world, set up the repo and Netlify hosting,
+  ran manual checks on the live site and reported keyboard problems that were then fixed.
 
 ## Asset credits
 No third-party libraries, fonts, images or audio. Sounds are generated in the browser.
