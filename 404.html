@@ -40,6 +40,7 @@
   #keys button.need { border-color:var(--ok); border-style:dashed; }
   #keys small { font-size:.65rem; color:var(--ok); min-height:1.2em; }
   .help { font-size:.85rem; margin:.25rem 0 .75rem; }
+  .keyname { font-size:.7rem; }
   #feed { margin-top:1rem; width:100%; }
   .chad { position:fixed; width:6px; height:10px; background:var(--card); pointer-events:none; animation:fall .7s ease-in forwards; }
   @keyframes fall { to { transform:translateY(90px) rotate(260deg); opacity:0; } }
@@ -98,7 +99,7 @@
       <h2 id="step"></h2>
       <p id="reading"></p>
       <div id="keys"></div>
-      <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. <span class="keyboard">Keyboard: type 0 to 9, minus for row 11 and plus for row 12, or Tab to a key and press Enter.</span></p>
+      <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. <span class="keyboard">On a keyboard, type the row number. For row 11 press the - key, and for row 12 press the + key. Tab and Enter also work.</span></p>
       <div class="row">
         <button type="button" id="cut">Cut out this column</button>
         <button type="button" id="auto">Fix this column for me</button>
@@ -364,6 +365,9 @@
     const b = document.createElement('button');
     b.type = 'button';
     b.append(Object.assign(document.createElement('span'), { textContent: row }), document.createElement('small'));
+    // Rows 11 and 12 have no number key, so show which key to press.
+    if (row > 10) b.lastChild.before(Object.assign(document.createElement('span'),
+      { className: 'keyboard keyname', textContent: row === 12 ? 'key +' : 'key -' }));
     b.addEventListener('click', () => toggle(row));
     $('keys').append(b);
   });
