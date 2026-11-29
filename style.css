@@ -1,0 +1,6 @@
+body { margin: 0; background: #1a1a16; color: #ffcf7b; font: 16px/1.6 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+nav { display: flex; flex-wrap: wrap; gap: 1.25rem; border-bottom: 2px solid #666258; padding-bottom: .75rem; }
+a { color: inherit; }
+nav a, li a { display: inline-block; padding: .5rem 0; }
+a:focus-visible { outline: 3px solid #9dff7a; outline-offset: 3px; }

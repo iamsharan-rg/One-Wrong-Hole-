@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>404: One Wrong Hole</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#1a1a16; --panel:#23231d; --amber:#ffcf7b; --bezel:#666258; --ok:#9dff7a; --card:#ead7a4; --ink:#241f14; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; background:var(--bg); color:var(--amber); font:16px/1.5 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace; }
+  main { max-width:62rem; margin:0 auto; padding:1rem; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:1rem; border-bottom:2px solid var(--bezel); padding-bottom:.75rem; }
+  header p { margin:0; font-size:.8rem; letter-spacing:.08em; }
+  h1 { font-size:clamp(1.5rem,5vw,2.4rem); line-height:1.15; margin:1.25rem 0 .5rem; }
+  h2 { font-size:1.1rem; margin:0; }
+  code { color:var(--ok); overflow-wrap:anywhere; }
+  a, button { font:inherit; color:var(--amber); }
+  button, .btn { min-height:44px; padding:.5rem .9rem; background:transparent; border:2px solid var(--amber); border-radius:3px; cursor:pointer; }
+  .btn { display:inline-flex; align-items:center; text-decoration:none; }
+  .primary { background:var(--amber); color:var(--bg); font-weight:bold; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  a:focus-visible, button:focus-visible { outline:3px solid var(--ok); outline-offset:3px; }
+  .row { display:flex; flex-wrap:wrap; gap:.75rem; }
+  #msg { min-height:3em; margin:1.25rem 0 .5rem; color:var(--ok); }
+  #reader { overflow:hidden; border:2px solid var(--bezel); border-radius:6px; padding:.5rem; background:#11110e; }
+  #card { display:block; width:100%; height:auto; transition:transform .85s ease-in, opacity .85s ease-in; }
+  #card.fed { transform:translateX(105%); opacity:0; }
+  #repair { background:var(--panel); border-radius:6px; padding:1rem; margin-top:1rem; }
+  #keys { display:grid; grid-template-columns:repeat(6,1fr); gap:.4rem; margin:.75rem 0; }
+  @media (min-width:700px) { #keys { grid-template-columns:repeat(12,1fr); } }
+  #keys button { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:62px; padding:.25rem 0; border-color:var(--bezel); line-height:1.2; }
+  #keys button[aria-pressed="true"] { background:#000; border-color:var(--amber); }
+  #keys button.need { border-color:var(--ok); border-style:dashed; }
+  #keys small { font-size:.65rem; color:var(--ok); min-height:1.2em; }
+  .help { font-size:.85rem; margin:.25rem 0 .75rem; }
+  #feed { margin-top:1rem; width:100%; }
+  .chad { position:fixed; width:6px; height:10px; background:var(--card); pointer-events:none; animation:fall .7s ease-in forwards; }
+  @keyframes fall { to { transform:translateY(90px) rotate(260deg); opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { #card { transition:none; } .chad { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p>COMPUTER CENTRE / CARD READER 1</p>
+    <button id="sound" type="button" aria-pressed="false" hidden>Sound: off</button>
+  </header>
+
+  <h1>404: No page at this address</h1>
+  <p>The card reader could not find <code id="typed">this address</code>. The link may be mistyped, or the page may have moved.</p>
+  <nav class="row" aria-label="Ways out">
+    <a class="btn primary" id="skip" href="/">Go to the home page</a>
+    <a class="btn" id="home" href="/" hidden>Home</a>
+  </nav>
+  <noscript><p>Card repair needs JavaScript. The home link works without it.</p></noscript>
+
+  <section id="bench" aria-label="Card repair" hidden>
+    <p id="msg" role="status" aria-live="polite"></p>
+    <div id="reader"><svg id="card" role="img"></svg></div>
+
+    <div id="repair" role="group" aria-labelledby="step">
+      <h2 id="step"></h2>
+      <p id="reading"></p>
+      <div id="keys"></div>
+      <p class="help" id="help">Press the dashed keys. PUNCH adds a hole, TAPE covers one. Keyboard: 0 to 9, minus for row 11, plus for row 12.</p>
+      <div class="row">
+        <button type="button" id="cut">Cut out this column</button>
+        <button type="button" id="auto">Fix this column for me</button>
+        <button type="button" id="reset">Start over</button>
+      </div>
+    </div>
+    <button type="button" id="feed" disabled>Feed card</button>
+  </section>
+</main>
+
+<script>
+(() => {
+  // Real pages on this site. Edit this list when you add a page.
+  const ROUTES = ['/', '/projects', '/archive', '/about'];
+  const ROWS = [12, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  // IBM 029 style card code: which rows are punched for each character.
+  const CODE = { ' ': [], '/': [0, 1], '-': [11], '.': [12, 3, 8], '_': [0, 5, 8] };
+  [...'ABCDEFGHI'].forEach((c, i) => CODE[c] = [12, i + 1]);
+  [...'JKLMNOPQR'].forEach((c, i) => CODE[c] = [11, i + 1]);
+  [...'STUVWXYZ'].forEach((c, i) => CODE[c] = [0, i + 2]);
+  [...'0123456789'].forEach((c, i) => CODE[c] = [i]);
+  const keyOf = rows => [...rows].sort((a, b) => a - b).join(',');
+  const DECODE = new Map(Object.entries(CODE).map(([c, r]) => [keyOf(r), c]));
+  const nameOf = rows => {
+    const c = DECODE.get(keyOf(rows));
+    return c === undefined ? 'an unknown code' : c === ' ' ? 'blank' : c;
+  };
+
+  // Edit distance, plus the left-to-right steps that turn a into b.
+  function compare(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) =>
+      Array.from({ length: b.length + 1 }, (_, j) => i ? (j ? 0 : i) : j));
+    for (let i = 1; i <= a.length; i++)
+      for (let j = 1; j <= b.length; j++)
+        d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    const steps = [];
+    let i = a.length, j = b.length;
+    while (i || j) {
+      if (i && j && a[i-1] === b[j-1] && d[i][j] === d[i-1][j-1]) { i--; j--; }
+      else if (i && j && d[i][j] === d[i-1][j-1] + 1) { i--; j--; steps.push({ type: 'sub', col: j, ch: b[j] }); }
+      else if (i && d[i][j] === d[i-1][j] + 1) { i--; steps.push({ type: 'del', col: j }); }
+      else { j--; steps.push({ type: 'ins', col: j, ch: b[j] }); }
+    }
+    return { distance: d[a.length][b.length], steps: steps.reverse() };
+  }
+
+  let path = location.pathname;
+  try { path = decodeURIComponent(path); } catch (e) { /* keep the raw path */ }
+  path = path.replace(/\/+$/, '') || '/';
+  const punched = path.toUpperCase().replace(/[^A-Z0-9\/\-._]/g, ' ').slice(0, 80);
+
+  const rank = text => ROUTES
+    .map(route => ({ route, ...compare(text, route.toUpperCase()) }))
+    .sort((x, y) => x.distance - y.distance)[0];
+
+  let best = rank(punched);
+  let start = punched, steps = best.steps, target = best.route, spare = false;
+  if (best.distance > Math.min(3, Math.floor(target.length / 3))) {
+    // Too different to repair: hand over a spare card with one column left blank.
+    spare = true;
+    const section = rank('/' + (punched.split('/')[1] || ''));
+    target = section.distance <= 2 && section.route !== '/' ? section.route : '/';
+    const full = target.toUpperCase();
+    start = full.slice(0, -1);
+    steps = [{ type: 'ins', col: full.length - 1, ch: full.slice(-1) }];
+  }
+  const href = target === '/' ? '/' : target + '/';
+  const label = target === '/' ? 'the home page' : target;
+
+  const $ = id => document.getElementById(id);
+  $('typed').textContent = path;
+  $('skip').href = href;
+  $('skip').textContent = 'Skip repair: go to ' + label;
+  $('home').hidden = target === '/';
+  $('bench').hidden = false;
+  $('sound').hidden = false;
+
+  let cols, index;
+  const narrow = matchMedia('(max-width: 600px)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function draw() {
+    const step = steps[index];
+    const shown = narrow.matches ? Math.min(80, Math.max(cols.length + 3, 24)) : 80;
+    const w = 44 + shown * 10 + 8;
+    let s = `<path d="M22 2H${w-2}V358H2V22Z" fill="var(--card)"/>`;
+    ROWS.forEach((row, r) => {
+      const y = 58 + r * 24;
+      s += `<text x="22" y="${y+4}" font-size="11" text-anchor="middle" fill="var(--ink)">${row}</text>`;
+      if (row < 10 && r > 1)
+        for (let c = 0; c < shown; c++)
+          s += `<text x="${49+c*10}" y="${y+4}" font-size="9" text-anchor="middle" fill="#7a6a45">${row}</text>`;
+    });
+    if (step) s += `<rect x="${44+step.col*10}" y="10" width="10" height="326" fill="#d2571f" fill-opacity=".22" stroke="#8a2f0a" stroke-width="2"/>
+      <text x="${49+step.col*10}" y="351" font-size="12" font-weight="bold" text-anchor="middle" fill="#8a2f0a">${step.col+1}</text>`;
+    cols.forEach((set, c) => {
+      const ch = DECODE.get(keyOf(set));
+      s += `<text x="${49+c*10}" y="28" font-size="14" font-weight="bold" text-anchor="middle" fill="var(--ink)">${ch === undefined ? '?' : ch}</text>`;
+      set.forEach(row => s += `<rect x="${46+c*10}" y="${50+ROWS.indexOf(row)*24}" width="6" height="16" rx="1" fill="#11110e"/>`);
+    });
+    const svg = $('card');
+    svg.setAttribute('viewBox', `0 0 ${w} 360`);
+    svg.setAttribute('aria-label', 'Punched card reading ' + cols.map(set => DECODE.get(keyOf(set)) ?? '?').join('') +
+      (step ? '. Column ' + (step.col + 1) + ' needs repair.' : '. Ready to feed.'));
+    svg.innerHTML = s;
+  }
+
+  function paintRepair() {
+    const step = steps[index];
+    const cut = step.type === 'del';
+    $('step').textContent = `Column ${step.col + 1} (repair ${index + 1} of ${steps.length})`;
+    $('reading').textContent = cut
+      ? `This column reads ${nameOf(cols[step.col])}, and it should not be here.`
+      : `This column reads ${nameOf(cols[step.col])}. It needs to read ${step.ch}.`;
+    $('keys').hidden = $('help').hidden = $('auto').hidden = cut;
+    $('cut').hidden = !cut;
+    if (cut) return;
+    const want = CODE[step.ch];
+    ROWS.forEach((row, r) => {
+      const b = $('keys').children[r];
+      const has = cols[step.col].has(row), need = has !== want.includes(row);
+      const hint = need ? (has ? 'TAPE' : 'PUNCH') : '';
+      b.setAttribute('aria-pressed', has);
+      b.setAttribute('aria-label', `Row ${row}${hint ? ', needs ' + hint.toLowerCase() : ''}`);
+      b.classList.toggle('need', need);
+      b.lastChild.textContent = hint;
+    });
+  }
+
+  // Show the current step, or unlock the feed button when none are left.
+  function show(announcement) {
+    const step = steps[index];
+    const focusWasInside = $('repair').contains(document.activeElement);
+    if (step && step.type === 'ins') cols.splice(step.col, 0, new Set());
+    $('repair').hidden = !step;
+    $('feed').disabled = !!step;
+    $('feed').classList.toggle('primary', !step);
+    if (step) {
+      paintRepair();
+      if (focusWasInside) {
+        const next = step.type === 'del' ? $('cut') : $('keys').querySelector('.need');
+        next.focus({ preventScroll: true });
+      }
+    } else {
+      announcement += ` Card accepted. Feed it in to open ${label}.`;
+      if (focusWasInside) $('feed').focus();
+    }
+    draw();
+    $('msg').textContent = announcement.trim();
+  }
+
+  function advance(announcement) { index++; show(announcement); }
+
+  function begin() {
+    cols = [...start].map(c => new Set(CODE[c]));
+    index = 0;
+    $('card').classList.remove('fed');
+    let intro;
+    if (spare) intro = `No close match for this card. The operator left a spare card for ${label} with one column blank.`;
+    else if (!steps.length) intro = 'This card already spells a real page. Only the capital letters differed.';
+    else intro = `Reader jam. The closest page is ${target}. Repair ${steps.length} column${steps.length > 1 ? 's' : ''}, or skip.`;
+    show(intro);
+  }
+
+  // Sound stays off until the visitor turns it on.
+  let audio, soundOn = false;
+  function beep(freq, seconds) {
+    if (!soundOn || !audio) return;
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + seconds);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + seconds);
+  }
+  $('sound').addEventListener('click', () => {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    soundOn = !soundOn;
+    audio = audio || new Ctx();
+    audio.resume();
+    $('sound').setAttribute('aria-pressed', soundOn);
+    $('sound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
+    beep(660, .1);
+  });
+
+  function toggle(row) {
+    const step = steps[index];
+    if (!step || step.type === 'del') return;
+    const set = cols[step.col];
+    const adding = !set.has(row);
+    adding ? set.add(row) : set.delete(row);
+    beep(adding ? 180 : 320, .07);
+    if (adding && !still.matches) {
+      const box = $('keys').children[ROWS.indexOf(row)].getBoundingClientRect();
+      const chad = document.createElement('i');
+      chad.className = 'chad';
+      chad.style.left = box.left + box.width / 2 + 'px';
+      chad.style.top = box.bottom - 12 + 'px';
+      document.body.append(chad);
+      setTimeout(() => chad.remove(), 750);
+    }
+    if (keyOf(set) === keyOf(CODE[step.ch])) advance(`Column ${step.col + 1} now reads ${step.ch}.`);
+    else {
+      paintRepair(); draw();
+      $('msg').textContent = `Column ${step.col + 1} now reads ${nameOf(set)}.`;
+    }
+  }
+
+  ROWS.forEach(row => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.append(Object.assign(document.createElement('span'), { textContent: row }), document.createElement('small'));
+    b.addEventListener('click', () => toggle(row));
+    $('keys').append(b);
+  });
+
+  $('repair').addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const row = /^[0-9]$/.test(e.key) ? Number(e.key) : e.key === '-' ? 11 : (e.key === '+' || e.key === '=') ? 12 : null;
+    if (row !== null) { e.preventDefault(); toggle(row); return; }
+    const keys = [...$('keys').children], at = keys.indexOf(document.activeElement);
+    const move = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (at >= 0 && move) { e.preventDefault(); keys[(at + move + keys.length) % keys.length].focus(); }
+  });
+
+  $('auto').addEventListener('click', () => {
+    const step = steps[index];
+    cols[step.col] = new Set(CODE[step.ch]);
+    beep(220, .1);
+    advance(`Column ${step.col + 1} now reads ${step.ch}.`);
+  });
+  $('cut').addEventListener('click', () => {
+    const step = steps[index];
+    cols.splice(step.col, 1);
+    beep(120, .15);
+    advance(`Column ${step.col + 1} removed.`);
+  });
+  $('reset').addEventListener('click', () => { begin(); });
+  $('feed').addEventListener('click', () => {
+    $('feed').disabled = true;
+    $('msg').textContent = `Reading card. Opening ${label}.`;
+    beep(90, .6);
+    $('card').classList.add('fed');
+    setTimeout(() => location.assign(href), still.matches ? 0 : 900);
+  });
+  // Restore the card if the visitor comes back with the Back button.
+  addEventListener('pageshow', e => { if (e.persisted) begin(); });
+  narrow.addEventListener('change', draw);
+  begin();
+})();
+</script>
+</body>
+</html>
