@@ -43,7 +43,15 @@
   #feed { margin-top:1rem; width:100%; }
   .chad { position:fixed; width:6px; height:10px; background:var(--card); pointer-events:none; animation:fall .7s ease-in forwards; }
   @keyframes fall { to { transform:translateY(90px) rotate(260deg); opacity:0; } }
+  #ticket { margin-top:.5rem; }
+  #paper { max-width:28rem; margin:0 auto 1rem; padding:1.25rem 2rem; color:var(--ink); font-size:.9rem; white-space:pre-wrap; overflow-wrap:anywhere; cursor:default;
+    background:
+      radial-gradient(circle, var(--bg) 4px, transparent 5px) left top / 1.5rem 1.5rem repeat-y,
+      radial-gradient(circle, var(--bg) 4px, transparent 5px) right top / 1.5rem 1.5rem repeat-y,
+      repeating-linear-gradient(#f4eed8 0 2.7rem, #dcebd0 2.7rem 5.4rem); }
+  #ticket .row { justify-content:center; }
   @media (max-width:600px) {
+    #paper { font-size:.75rem; padding:.75rem 1.6rem; margin-bottom:.6rem; }
     main { padding:.5rem .75rem; }
     header { padding-bottom:.4rem; }
     header p { font-size:.7rem; }
@@ -98,6 +106,13 @@
       </div>
     </div>
     <button type="button" id="feed" disabled>Feed card</button>
+    <div id="ticket" hidden>
+      <div id="paper" role="region" aria-label="Printed ticket"></div>
+      <div class="row">
+        <a class="btn primary" id="open" href="/">Go to the home page</a>
+        <button type="button" id="again">Punch it again</button>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -147,9 +162,13 @@
     .map(route => ({ route, ...compare(text, route.toUpperCase()) }))
     .sort((x, y) => x.distance - y.distance)[0];
 
+  const secret = punched === '/NIGHT'; // the hidden address
   let best = rank(punched);
   let start = punched, steps = best.steps, target = best.route, spare = false;
-  if (best.distance > Math.min(3, Math.floor(target.length / 3))) {
+  if (secret) {
+    steps = [];
+    target = '/';
+  } else if (best.distance > Math.min(3, Math.floor(target.length / 3))) {
     // Too different to repair: hand over a spare card with one column left blank.
     spare = true;
     const section = rank('/' + (punched.split('/')[1] || ''));
@@ -170,6 +189,7 @@
   $('sound').hidden = false;
 
   let cols, index;
+  let byHand, helped, stray, feedTimer, printTimer;
   let punched_to = Infinity, punchTimer; // Infinity means the whole card is punched
   const narrow = matchMedia('(max-width: 600px)');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -203,7 +223,7 @@
     svg.setAttribute('aria-label', 'Punched card reading ' + cols.map(set => DECODE.get(keyOf(set)) ?? '?').join('') +
       (step ? '. Column ' + (step.col + 1) + ' needs repair.' : '. Ready to feed.'));
     svg.innerHTML = s;
-    $('stamp').textContent = !done ? '' : !step ? 'CARD OK' : spare ? 'SPARE CARD' : 'READER JAM';
+    $('stamp').textContent = !done ? '' : secret ? 'NIGHT SHIFT' : !step ? 'CARD OK' : spare ? 'SPARE CARD' : 'READER JAM';
   }
 
   // Finish punching at once. With jam set, the reader also shudders.
@@ -264,7 +284,7 @@
         next.focus({ preventScroll: true });
       }
     } else {
-      announcement += ` Card accepted. Feed it in to open ${label}.`;
+      announcement += secret ? ' Feed it in to print the note.' : ' Card accepted. Feed it in to print your ticket.';
       if (focusWasInside) $('feed').focus();
     }
     draw();
@@ -274,6 +294,11 @@
   function advance(announcement) { index++; show(announcement); }
 
   function begin() {
+    clearTimeout(feedTimer);
+    clearInterval(printTimer);
+    byHand = helped = stray = 0;
+    $('ticket').hidden = true;
+    $('reader').hidden = $('feed').hidden = $('skip').hidden = false;
     cols = [...start].map(c => new Set(CODE[c]));
     index = 0;
     $('card').classList.remove('fed');
@@ -281,7 +306,8 @@
     clearInterval(punchTimer);
     punched_to = still.matches || !cols.length ? Infinity : 0;
     let intro;
-    if (spare) intro = `No close match for this card. The operator left a spare card for ${label} with one column blank.`;
+    if (secret) intro = 'Night shift card found. Nothing to repair.';
+    else if (spare) intro = `No close match for this card. The operator left a spare card for ${label} with one column blank.`;
     else if (!steps.length) intro = 'This card already spells a real page. Only the capital letters differed.';
     else intro = `Reader jam. The closest page is ${target}. Repair ${steps.length} column${steps.length > 1 ? 's' : ''}, or skip.`;
     show(intro);
@@ -316,6 +342,7 @@
     const set = cols[step.col];
     const adding = !set.has(row);
     adding ? set.add(row) : set.delete(row);
+    if (adding !== CODE[step.ch].includes(row)) stray++;
     beep(adding ? 180 : 320, .07);
     if (adding && !still.matches) {
       const box = $('keys').children[ROWS.indexOf(row)].getBoundingClientRect();
@@ -326,7 +353,7 @@
       document.body.append(chad);
       setTimeout(() => chad.remove(), 750);
     }
-    if (keyOf(set) === keyOf(CODE[step.ch])) advance(`Column ${step.col + 1} now reads ${step.ch}.`);
+    if (keyOf(set) === keyOf(CODE[step.ch])) { byHand++; advance(`Column ${step.col + 1} now reads ${step.ch}.`); }
     else {
       paintRepair(); draw();
       $('msg').textContent = `Column ${step.col + 1} now reads ${nameOf(set)}.`;
@@ -355,6 +382,7 @@
     settle();
     const step = steps[index];
     cols[step.col] = new Set(CODE[step.ch]);
+    helped++;
     beep(220, .1);
     advance(`Column ${step.col + 1} now reads ${step.ch}.`);
   });
@@ -362,18 +390,74 @@
     settle();
     const step = steps[index];
     cols.splice(step.col, 1);
+    byHand++;
     beep(120, .15);
     advance(`Column ${step.col + 1} removed.`);
   });
   $('reset').addEventListener('click', () => { begin(); });
+  function ticketLines() {
+    const rule = '-'.repeat(24);
+    if (secret) return ['NIGHT SHIFT NOTE', 'CARD READER 1', rule,
+      'To whoever reads cards', 'after me:', '',
+      'Every jam is somebody', 'who wanted to be', 'somewhere.', '',
+      'Be patient with the', 'wrong column.', 'Be patient with them.', '',
+      'Lights off at the door.', '', '- the night operator'];
+    const remark = helped ? ['OPERATOR HELPED.', "WE WON'T TELL."]
+      : stray ? ['STRAY PRESSES FORGIVEN.']
+      : spare ? ['SPARE CARD. NO CHARGE.']
+      : byHand ? ['CLEAN REPAIR.', 'OPERATOR IMPRESSED.']
+      : ['NOTHING TO FIX.'];
+    return ['COMPUTER CENTRE', 'JOB TICKET', rule,
+      'YOU TYPED:', '  ' + path.toUpperCase().slice(0, 80),
+      (spare ? 'SPARE CARD READ:' : 'CARD READ:'), '  ' + target.toUpperCase(), rule,
+      'FIXED BY YOU:      ' + byHand,
+      'FIXED BY OPERATOR: ' + helped,
+      'STRAY PRESSES:     ' + stray, rule,
+      ...remark, '',
+      'NIGHT SHIFT? TRY /NIGHT'];
+  }
+
+  function finishPrinting() {
+    clearInterval(printTimer);
+    [...$('paper').children].forEach(line => line.style.visibility = '');
+  }
+
+  function printTicket() {
+    $('reader').hidden = $('feed').hidden = $('skip').hidden = true;
+    $('open').href = href;
+    $('open').textContent = target === '/' ? 'Go to the home page' : 'Open ' + target;
+    $('home').hidden = target === '/';
+    $('paper').replaceChildren(...ticketLines().map(text =>
+      Object.assign(document.createElement('div'), { textContent: text || '\u00a0' })));
+    $('ticket').hidden = false;
+    $('msg').textContent = secret ? 'Note printed.' : `Ticket printed. ${label === 'the home page' ? 'The home page' : label} is ready to open.`;
+    $('open').focus({ preventScroll: true });
+    $('ticket').scrollIntoView({ block: 'nearest' });
+    if (still.matches) return;
+    const lines = [...$('paper').children];
+    lines.forEach(line => line.style.visibility = 'hidden');
+    let next = 0;
+    printTimer = setInterval(() => {
+      lines[next++].style.visibility = '';
+      beep(150, .04);
+      if (next >= lines.length) clearInterval(printTimer);
+    }, 90);
+  }
+
   $('feed').addEventListener('click', () => {
     settle();
     $('reader').classList.remove('jam');
     $('feed').disabled = true;
-    $('msg').textContent = `Reading card. Opening ${label}.`;
+    $('msg').textContent = 'Reading card.';
     beep(90, .6);
     $('card').classList.add('fed');
-    setTimeout(() => location.assign(href), still.matches ? 0 : 900);
+    feedTimer = setTimeout(printTicket, still.matches ? 0 : 900);
+  });
+  $('paper').addEventListener('click', finishPrinting);
+  $('again').addEventListener('click', () => {
+    $('home').hidden = target === '/';
+    begin();
+    ($('repair').hidden ? $('feed') : $('keys').querySelector('.need') || $('cut')).focus();
   });
   // Restore the card if the visitor comes back with the Back button.
   addEventListener('pageshow', e => { if (e.persisted) begin(); });

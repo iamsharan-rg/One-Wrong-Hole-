@@ -13,6 +13,8 @@ The era borrowed is 1970s punched-card computing, shown on an amber console.
   and reduced-motion settings turn it off.
 - Edit distance picks the closest real page and lists the column repairs.
 - If nothing is close, a spare card with one blank column is offered.
+- Feeding the card prints a job ticket that records how the repair went.
+- One hidden address holds a note. The ticket hints at it.
 - "Skip repair" and "Home" work without playing.
 
 ## Stack
